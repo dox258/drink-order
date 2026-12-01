@@ -20,12 +20,9 @@
         <p class="text-xs text-slate-300">北部＆離島官方菜單・線上團購系統</p>
       </div>
       <div class="flex items-center gap-2">
-        <a id="sheetLinkBtn" href="#" target="_blank" class="hidden bg-[#c5a059] hover:bg-[#b08d47] text-white text-xs font-medium px-3 py-2 rounded-lg transition">
+        <a id="sheetLinkBtn" href="https://docs.google.com/spreadsheets/d/1dmzGOgUIsNc03uant42RCfKSUpMQLpfkyfQMYdyH4U0/edit?gid=0#gid=0" target="_blank" class="bg-[#c5a059] hover:bg-[#b08d47] text-white text-xs font-medium px-3 py-2 rounded-lg transition">
           📊 查看即時統計
         </a>
-        <button onclick="openSettingsModal()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-medium px-3 py-2 rounded-lg transition">
-          ⚙️ 設定統計
-        </button>
         <button onclick="toggleEditMode()" id="editModeBtn" class="bg-white/15 hover:bg-white/25 text-white text-xs font-medium px-3 py-2 rounded-lg transition">
           ✏️ 菜單管理
         </button>
@@ -218,33 +215,9 @@
     </div>
   </div>
 
-  <!-- Google Sheets 統計串接設定 Modal -->
-  <div id="settingsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
-      <div class="flex justify-between items-center border-b pb-3 mb-3">
-        <h3 class="text-base font-bold">⚙️ 團購統計試算表設定</h3>
-        <button onclick="closeSettingsModal()" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
-      </div>
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="block font-bold text-stone-700 mb-1">Google Apps Script 網頁應用程式網址 (必填)</label>
-          <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block font-bold text-stone-700 mb-1">Google 試算表查看網址 (選填)</label>
-          <input type="url" id="sheetUrlInput" placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <button onclick="saveSettings()" class="w-full bg-[#15314d] text-white font-bold py-2.5 rounded-xl text-sm mt-2">
-          儲存設定
-        </button>
-      </div>
-    </div>
-  </div>
-
   <script>
-    // 請將您原本的 Google Apps Script (/exec) 與試算表網址貼入下方引號內：
-    const HARDCODED_GAS_URL = ""; 
-    const HARDCODED_SHEET_URL = "";
+    const HARDCODED_GAS_URL = "https://script.google.com/macros/s/AKfycbwzIZPIZtnqBvtZ8VZeZJQbhoPgGB5HVFq0zVtbBJ0Adm05QUeKrK4-Anzn3YDzUXqVfg/exec";
+    const HARDCODED_SHEET_URL = "https://docs.google.com/spreadsheets/d/1dmzGOgUIsNc03uant42RCfKSUpMQLpfkyfQMYdyH4U0/edit?gid=0#gid=0";
 
     const KEBUKE_MENU = [
       // 人氣組合（1～4號）
@@ -322,18 +295,7 @@
     let cart = [];
     let selectedItem = null;
 
-    function getGasUrl() { return HARDCODED_GAS_URL || localStorage.getItem('kebuke_gas_url') || ""; }
-    function getSheetUrl() { return HARDCODED_SHEET_URL || localStorage.getItem('kebuke_sheet_url') || ""; }
-
     function init() {
-      const sheetUrl = getSheetUrl();
-      const sheetBtn = document.getElementById('sheetLinkBtn');
-      if (sheetUrl) {
-        sheetBtn.href = sheetUrl;
-        sheetBtn.classList.remove('hidden');
-      } else {
-        sheetBtn.classList.add('hidden');
-      }
       renderCategories();
       renderMenu();
     }
@@ -559,12 +521,6 @@
         return;
       }
 
-      const gasUrl = getGasUrl();
-      if (!gasUrl) {
-        alert('尚未設定 Google Apps Script 統計網址！請先點擊右上角「⚙️ 設定統計」貼上網址。');
-        return;
-      }
-
       const btn = document.getElementById('submitOrderBtn');
       const statusBox = document.getElementById('submitStatusMsg');
       btn.disabled = true;
@@ -580,7 +536,7 @@
       };
 
       try {
-        await fetch(gasUrl, {
+        await fetch(HARDCODED_GAS_URL, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'application/json' },
@@ -600,24 +556,6 @@
         btn.disabled = false;
         btn.textContent = '🚀 送出並統計訂單';
       }
-    }
-
-    function openSettingsModal() {
-      document.getElementById('gasUrlInput').value = getGasUrl();
-      document.getElementById('sheetUrlInput').value = getSheetUrl();
-      document.getElementById('settingsModal').classList.remove('hidden');
-    }
-
-    function closeSettingsModal() {
-      document.getElementById('settingsModal').classList.add('hidden');
-    }
-
-    function saveSettings() {
-      localStorage.setItem('kebuke_gas_url', document.getElementById('gasUrlInput').value.trim());
-      localStorage.setItem('kebuke_sheet_url', document.getElementById('sheetUrlInput').value.trim());
-      closeSettingsModal();
-      init();
-      alert('✅ 統計網址設定已儲存！');
     }
 
     init();
