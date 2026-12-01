@@ -399,4 +399,228 @@
     function addNewMenuItem() {
       const name = document.getElementById('newItemName').value.trim();
       const category = document.getElementById('newItemCategory').value;
-      const priceM = Number(document.getElementById('newItem
+      const priceM = Number(document.getElementById('newItemM').value) || null;
+      const priceL = Number(document.getElementById('newItemL').value) || null;
+      if (!name || (!priceM && !priceL)) return alert('請輸入飲品名稱與至少一個杯型價格');
+      menuItems.unshift({ id: Date.now(), name, category, priceM, priceL, desc: "自訂新增飲品" });
+      localStorage.setItem('kebuke_menu_v1', JSON.stringify(menuItems));
+      document.getElementById('newItemName').value = '';
+      document.getElementById('newItemM').value = '';
+      document.getElementById('newItemL').value = '';
+      renderMenu();
+    }
+
+    function deleteMenuItem(id) {
+      if (!confirm('確定刪除此飲品？')) return;
+      menuItems = menuItems.filter(i => i.id !== id);
+      localStorage.setItem('kebuke_menu_v1', JSON.stringify(menuItems));
+      renderMenu();
+    }
+
+    function resetDefaultMenu() {
+      if (!confirm('確定恢復可不可官方預設菜單？')) return;
+      menuItems = [...KEBUKE_MENU];
+      localStorage.setItem('kebuke_menu_v1', JSON.stringify(menuItems));
+      renderMenu();
+    }
+
+    function openCustomModal(id) {
+      selectedItem = menuItems.find(i => i.id === id);
+      document.getElementById('modalItemName').textContent = selectedItem.name;
+      document.getElementById('modalItemDesc').textContent = selectedItem.desc;
+
+      // 容量選項
+      const sizeBox = document.getElementById('sizeRadioContainer');
+      let sizeHtml = '';
+      if (selectedItem.priceM) {
+        sizeHtml += `<label class="border rounded-lg p-2.5 flex justify-between items-center cursor-pointer">
+          <span><input type="radio" name="size" value="中杯(M)" data-price="${selectedItem.priceM}" ${!selectedItem.priceL ? 'checked' : ''} class="mr-1.5" /> 中杯 (M)</span>
+          <span class="font-bold text-[#15314d]">$${selectedItem.priceM}</span>
+        </label>`;
+      }
+      if (selectedItem.priceL) {
+        sizeHtml += `<label class="border rounded-lg p-2.5 flex justify-between items-center cursor-pointer">
+          <span><input type="radio" name="size" value="大杯(L)" data-price="${selectedItem.priceL}" checked class="mr-1.5" /> 大杯 (L)</span>
+          <span class="font-bold text-[#15314d]">$${selectedItem.priceL}</span>
+        </label>`;
+      }
+      sizeBox.innerHTML = sizeHtml;
+
+      // 冰量溫度選項
+      document.getElementById('coldOnlyBadge').classList.toggle('hidden', !selectedItem.coldOnly);
+      const iceList = selectedItem.coldOnly
+        ? ["正常冰", "少冰", "微冰", "去冰(小碎冰)", "常溫"]
+        : ["正常冰", "少冰", "微冰", "去冰(小碎冰)", "常溫", "溫", "熱"];
+      document.getElementById('iceRadioContainer').innerHTML = iceList.map(ice => `
+        <label class="border rounded-lg p-2 flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="ice" value="${ice}" ${ice === '微冰' ? 'checked' : ''} /> ${ice}
+        </label>
+      `).join('');
+
+      // 太妃熟成特濃選項
+      document.getElementById('extraShotOption').classList.toggle('hidden', !selectedItem.hasExtraShot);
+
+      document.querySelectorAll('.topping-check').forEach(cb => cb.checked = false);
+      document.getElementById('modalNote').value = '';
+      document.getElementById('customModal').classList.remove('hidden');
+    }
+
+    function closeCustomModal() {
+      document.getElementById('customModal').classList.add('hidden');
+    }
+
+    function confirmAddToCart() {
+      const checkedSize = document.querySelector('input[name="size"]:checked');
+      const sizeLabel = checkedSize.value;
+      const basePrice = Number(checkedSize.dataset.price);
+      const sugar = document.querySelector('input[name="sugar"]:checked').value;
+      const ice = document.querySelector('input[name="ice"]:checked').value;
+
+      const toppings = [];
+      let toppingCost = 0;
+      document.querySelectorAll('.topping-check:checked').forEach(cb => {
+        toppings.push(cb.dataset.name);
+        toppingCost += Number(cb.dataset.price);
+      });
+      const note = document.getElementById('modalNote').value.trim();
+      const details = [sizeLabel, sugar, ice, ...toppings, note].filter(Boolean).join(' / ');
+
+      cart.push({
+        uid: Date.now(),
+        name: selectedItem.name,
+        unitPrice: basePrice + toppingCost,
+        details
+      });
+      closeCustomModal();
+      updateCartBar();
+    }
+
+    function updateCartBar() {
+      const total = cart.reduce((sum, i) => sum + i.unitPrice, 0);
+      document.getElementById('totalCount').textContent = cart.length;
+      document.getElementById('totalPrice').textContent = total;
+      document.getElementById('modalTotalPrice').textContent = total;
+    }
+
+    function openCartModal() {
+      if (cart.length === 0) return alert('購物車目前是空的喔！');
+      document.getElementById('submitStatusMsg').classList.add('hidden');
+      renderCartItems();
+      document.getElementById('cartModal').classList.remove('hidden');
+    }
+
+    function closeCartModal() {
+      document.getElementById('cartModal').classList.add('hidden');
+    }
+
+    function renderCartItems() {
+      document.getElementById('cartItemsList').innerHTML = cart.map((item, idx) => `
+        <div class="flex justify-between items-center bg-stone-50 p-2.5 rounded-lg border border-stone-200 text-xs">
+          <div>
+            <div class="font-bold text-stone-900">${item.name}</div>
+            <div class="text-stone-500 mt-0.5">${item.details}</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="font-bold text-[#15314d]">NT$ ${item.unitPrice}</span>
+            <button onclick="removeCartItem(${idx})" class="text-red-500 hover:underline">移除</button>
+          </div>
+        </div>
+      `).join('');
+      updateCartBar();
+    }
+
+    function removeCartItem(idx) {
+      cart.splice(idx, 1);
+      if (cart.length === 0) return closeCartModal();
+      renderCartItems();
+    }
+
+    function buildOrderSummaryText() {
+      const name = document.getElementById('customerName').value.trim() || '未填寫姓名';
+      const type = document.getElementById('orderType').value;
+      const note = document.getElementById('globalOrderNote').value.trim();
+      const total = cart.reduce((sum, i) => sum + i.unitPrice, 0);
+      const lines = cart.map((i, idx) => `${idx + 1}. ${i.name} (${i.details}) - $${i.unitPrice}`);
+      return `【可不可熟成茶行團購訂單】\n訂購人：${name} (${type})\n${lines.join('\n')}\n備註：${note || '無'}\n總計：NT$ ${total}`;
+    }
+
+    function copyOrderText() {
+      navigator.clipboard.writeText(buildOrderSummaryText()).then(() => {
+        alert('✅ 訂單明細已複製！可直接貼上至 LINE 群組。');
+      });
+    }
+
+    async function submitOrderToSheet() {
+      const customerName = document.getElementById('customerName').value.trim();
+      if (!customerName) {
+        alert('請先在上方輸入「訂購人姓名 / 部門」再送出喔！');
+        closeCartModal();
+        document.getElementById('customerName').focus();
+        return;
+      }
+
+      const gasUrl = getGasUrl();
+      if (!gasUrl) {
+        alert('尚未設定 Google Apps Script 統計網址！請先點擊右上角「⚙️ 設定統計」貼上網址。');
+        return;
+      }
+
+      const btn = document.getElementById('submitOrderBtn');
+      const statusBox = document.getElementById('submitStatusMsg');
+      btn.disabled = true;
+      btn.textContent = '傳送中...';
+
+      const payload = {
+        customerName,
+        orderType: document.getElementById('orderType').value,
+        itemsSummary: cart.map(i => `${i.name}(${i.details})`).join('、'),
+        note: document.getElementById('globalOrderNote').value.trim() || '無',
+        totalPrice: cart.reduce((sum, i) => sum + i.unitPrice, 0),
+        orderId: 'DRK-' + Math.floor(1000 + Math.random() * 9000)
+      };
+
+      try {
+        await fetch(gasUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        statusBox.className = 'text-xs p-2.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200';
+        statusBox.textContent = `🎉 訂單已成功送出至統計表！(編號：${payload.orderId})`;
+        statusBox.classList.remove('hidden');
+        cart = [];
+        updateCartBar();
+      } catch (err) {
+        statusBox.className = 'text-xs p-2.5 rounded-lg bg-red-50 text-red-700 border border-red-200';
+        statusBox.textContent = '❌ 傳送失敗，請檢查網路或統計網址是否正確。';
+        statusBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 送出並統計訂單';
+      }
+    }
+
+    function openSettingsModal() {
+      document.getElementById('gasUrlInput').value = getGasUrl();
+      document.getElementById('sheetUrlInput').value = getSheetUrl();
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+
+    function saveSettings() {
+      localStorage.setItem('kebuke_gas_url', document.getElementById('gasUrlInput').value.trim());
+      localStorage.setItem('kebuke_sheet_url', document.getElementById('sheetUrlInput').value.trim());
+      closeSettingsModal();
+      init();
+      alert('✅ 統計網址設定已儲存！');
+    }
+
+    init();
+  </script>
+</body>
+</html>
