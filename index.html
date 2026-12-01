@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KEBUKE 可不可熟成茶行｜線上團購點餐</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+    body { font-family: 'Noto Sans TC', sans-serif; background-color: #faf8f5; }
+  </style>
+</head>
+<body class="text-stone-800 pb-28">
+
+  <!-- 頂部導覽列（可不可深藍金配色） -->
+  <header class="sticky top-0 z-30 bg-[#15314d] text-white shadow-md border-b-2 border-[#c5a059]">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 class="text-lg md:text-xl font-bold tracking-wider text-[#f3e5c8]">KEBUKE 可不可熟成茶行</h1>
+        <p class="text-xs text-slate-300">北部＆離島官方菜單・線上團購系統</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a id="sheetLinkBtn" href="#" target="_blank" class="hidden bg-[#c5a059] hover:bg-[#b08d47] text-white text-xs font-medium px-3 py-2 rounded-lg transition">
+          📊 查看即時統計
+        </a>
+        <button onclick="openSettingsModal()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-medium px-3 py-2 rounded-lg transition">
+          ⚙️ 設定統計
+        </button>
+        <button onclick="toggleEditMode()" id="editModeBtn" class="bg-white/15 hover:bg-white/25 text-white text-xs font-medium px-3 py-2 rounded-lg transition">
+          ✏️ 菜單管理
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 訂購人與搜尋列 -->
+  <section class="max-w-6xl mx-auto px-4 pt-4">
+    <div class="bg-white rounded-xl p-4 shadow-sm border border-stone-200 grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div>
+        <label class="block text-xs font-bold text-stone-600 mb-1">訂購人姓名 / 部門 <span class="text-red-500">*</span></label>
+        <input type="text" id="customerName" placeholder="例如：Josh / 資訊部" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#15314d]" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-stone-600 mb-1">取餐方式</label>
+        <select id="orderType" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#15314d]">
+          <option value="團體外送">團體外送</option>
+          <option value="現場自取">現場自取（買五送一）</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-stone-600 mb-1">搜尋飲品</label>
+        <input type="text" id="searchInput" oninput="renderMenu()" placeholder="搜尋：熟成、歐蕾、厚乳、白玉、無咖啡因..." class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#15314d]" />
+      </div>
+    </div>
+  </section>
+
+  <!-- 分類頁籤 -->
+  <nav class="max-w-6xl mx-auto px-4 py-4 flex gap-2 overflow-x-auto" id="categoryTabs"></nav>
+
+  <!-- 菜單管理新增區（預設隱藏） -->
+  <section id="adminAddSection" class="hidden max-w-6xl mx-auto px-4 mb-4">
+    <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="font-bold text-amber-900 text-sm">➕ 新增自訂飲品</h2>
+        <button onclick="resetDefaultMenu()" class="text-xs text-red-600 underline">恢復官方預設菜單</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+        <input type="text" id="newItemName" placeholder="飲品名稱" class="border rounded-lg px-3 py-1.5 text-sm bg-white" />
+        <select id="newItemCategory" class="border rounded-lg px-3 py-1.5 text-sm bg-white">
+          <option value="人氣組合">人氣組合</option>
+          <option value="乎乾好茶">乎乾好茶</option>
+          <option value="乎乾手作">乎乾手作</option>
+          <option value="乎乾好眠">乎乾好眠</option>
+          <option value="乎乾鮮奶茶">乎乾鮮奶茶</option>
+          <option value="乎乾奶茶">乎乾奶茶</option>
+          <option value="乎乾厚乳">乎乾厚乳</option>
+          <option value="乎乾冬瓜">乎乾冬瓜</option>
+          <option value="乎乾冰淇淋">乎乾冰淇淋</option>
+        </select>
+        <input type="number" id="newItemM" placeholder="中杯 M 價格" class="border rounded-lg px-3 py-1.5 text-sm bg-white" />
+        <input type="number" id="newItemL" placeholder="大杯 L 價格" class="border rounded-lg px-3 py-1.5 text-sm bg-white" />
+        <button onclick="addNewMenuItem()" class="bg-[#15314d] text-white rounded-lg px-4 py-1.5 text-sm font-medium hover:bg-[#0f243a]">新增品項</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 飲品列表 -->
+  <main class="max-w-6xl mx-auto px-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="menuGrid"></main>
+
+  <!-- 底部懸浮購物車列 -->
+  <div class="fixed bottom-0 inset-x-0 bg-white border-t border-stone-200 shadow-lg z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <span class="text-xs text-stone-500">已選購 <strong id="totalCount" class="text-[#15314d] text-base">0</strong> 杯飲品</span>
+        <div class="text-lg font-bold text-stone-900">總計：NT$ <span id="totalPrice">0</span></div>
+      </div>
+      <button onclick="openCartModal()" class="bg-[#15314d] hover:bg-[#0f243a] text-white font-bold px-6 py-2.5 rounded-xl shadow transition">
+        查看購物車 / 送出訂單
+      </button>
+    </div>
+  </div>
+
+  <!-- 客製化選項 Modal -->
+  <div id="customModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <div class="flex justify-between items-start border-b pb-3">
+        <div>
+          <h3 id="modalItemName" class="text-lg font-bold text-stone-900"></h3>
+          <p id="modalItemDesc" class="text-xs text-stone-500 mt-0.5"></p>
+        </div>
+        <button onclick="closeCustomModal()" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+      </div>
+
+      <div class="space-y-4 my-4 max-h-[65vh] overflow-y-auto pr-1">
+        <!-- 容量選擇 -->
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1.5">選擇容量</label>
+          <div id="sizeRadioContainer" class="grid grid-cols-2 gap-2 text-xs"></div>
+        </div>
+
+        <!-- 甜度選擇 -->
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1.5">甜度選擇</label>
+          <div class="grid grid-cols-3 gap-1.5 text-xs">
+            <label class="border rounded-lg p-2 flex items-center gap-1.5 cursor-pointer"><input type="radio" name="sugar" value="無糖" /> 無糖</label>
+            <label class="border rounded-lg p-2 flex items-center gap-1.5 cursor-pointer"><input type="radio" name="sugar" value="一分糖" /> 一分糖</label>
+            <label class="border rounded-lg p-2 flex items-center gap-1.5 cursor-pointer"><input type="radio" name="sugar" value="微糖" checked /> 微糖</label>
+            <label class="border rounded-lg p-2 flex items-center gap-1.5 cursor-pointer"><input type="radio" name="sugar" value="半糖" /> 半糖</label>
+            <label class="border rounded-lg p-2 flex items-center gap-1.5 cursor-pointer"><input type="radio" name="sugar" value="少糖" /> 少糖</label>
+            <label class="border rounded-lg p-2 flex items-center gap-1.5 cursor-pointer"><input type="radio" name="sugar" value="全糖" /> 全糖</label>
+          </div>
+        </div>
+
+        <!-- 溫度 / 冰塊選擇 -->
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label class="text-xs font-bold text-stone-700">冰量 / 溫度</label>
+            <span id="coldOnlyBadge" class="hidden text-[11px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded font-medium">❄️ 僅提供冷飲</span>
+          </div>
+          <div id="iceRadioContainer" class="grid grid-cols-3 gap-1.5 text-xs"></div>
+        </div>
+
+        <!-- 加料選擇 -->
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1.5">加料（可複選，凍類溫熱飲不適用）</label>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <label class="border rounded-lg p-2 flex justify-between items-center cursor-pointer">
+              <span><input type="checkbox" class="topping-check mr-1.5" data-name="加白玉" data-price="10" /> 白玉</span>
+              <span class="text-stone-500">+$10</span>
+            </label>
+            <label class="border rounded-lg p-2 flex justify-between items-center cursor-pointer">
+              <span><input type="checkbox" class="topping-check mr-1.5" data-name="加水玉" data-price="10" /> 水玉</span>
+              <span class="text-stone-500">+$10</span>
+            </label>
+            <label class="border rounded-lg p-2 flex justify-between items-center cursor-pointer">
+              <span><input type="checkbox" class="topping-check mr-1.5" data-name="加墨玉" data-price="15" /> 墨玉</span>
+              <span class="text-stone-500">+$15</span>
+            </label>
+            <label class="border rounded-lg p-2 flex justify-between items-center cursor-pointer">
+              <span><input type="checkbox" class="topping-check mr-1.5" data-name="加春梅凍" data-price="15" /> 春梅凍</span>
+              <span class="text-stone-500">+$15</span>
+            </label>
+            <label class="border rounded-lg p-2 flex justify-between items-center cursor-pointer">
+              <span><input type="checkbox" class="topping-check mr-1.5" data-name="加榛果蕎麥凍" data-price="15" /> 榛果蕎麥凍</span>
+              <span class="text-stone-500">+$15</span>
+            </label>
+            <label id="extraShotOption" class="hidden border rounded-lg p-2 flex justify-between items-center cursor-pointer bg-amber-50/50">
+              <span><input type="checkbox" class="topping-check mr-1.5" data-name="特濃Extra Shot" data-price="10" /> 特濃 Shot</span>
+              <span class="text-amber-800 font-bold">+$10</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">單杯備註</label>
+          <input type="text" id="modalNote" placeholder="例如：少冰不要太甜、附吸管" class="w-full border rounded-lg px-3 py-2 text-xs" />
+        </div>
+      </div>
+
+      <button onclick="confirmAddToCart()" class="w-full bg-[#15314d] hover:bg-[#0f243a] text-white font-bold py-2.5 rounded-xl transition">
+        加入購物車
+      </button>
+    </div>
+  </div>
+
+  <!-- 購物車與結帳 Modal -->
+  <div id="cartModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="text-lg font-bold">確認飲料訂單明細</h3>
+        <button onclick="closeCartModal()" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+      </div>
+
+      <div id="cartItemsList" class="my-4 space-y-2 max-h-[45vh] overflow-y-auto"></div>
+
+      <div class="border-t pt-3 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">整筆訂單備註</label>
+          <input type="text" id="globalOrderNote" placeholder="例如：需要提袋、下午3點送達" class="w-full border rounded-lg px-3 py-2 text-xs" />
+        </div>
+
+        <div class="flex justify-between items-center text-base font-bold">
+          <span>應付總金額</span>
+          <span class="text-[#15314d] text-xl">NT$ <span id="modalTotalPrice">0</span></span>
+        </div>
+
+        <div id="submitStatusMsg" class="hidden text-xs p-2.5 rounded-lg"></div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="copyOrderText()" class="border border-[#15314d] text-[#15314d] hover:bg-slate-50 font-bold py-2.5 rounded-xl text-sm transition">
+            📋 複製 LINE 明細
+          </button>
+          <button id="submitOrderBtn" onclick="submitOrderToSheet()" class="bg-[#15314d] hover:bg-[#0f243a] text-white font-bold py-2.5 rounded-xl text-sm transition">
+            🚀 送出並統計訂單
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sheets 統計串接設定 Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <div class="flex justify-between items-center border-b pb-3 mb-3">
+        <h3 class="text-base font-bold">⚙️ 團購統計試算表設定</h3>
+        <button onclick="closeSettingsModal()" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-stone-700 mb-1">Google Apps Script 網頁應用程式網址 (必填)</label>
+          <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block font-bold text-stone-700 mb-1">Google 試算表查看網址 (選填)</label>
+          <input type="url" id="sheetUrlInput" placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <button onclick="saveSettings()" class="w-full bg-[#15314d] text-white font-bold py-2.5 rounded-xl text-sm mt-2">
+          儲存設定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 請將您原本的 Google Apps Script (/exec) 與試算表網址貼入下方引號內：
+    const HARDCODED_GAS_URL = ""; 
+    const HARDCODED_SHEET_URL = "";
+
+    const KEBUKE_MENU = [
+      // 人氣組合（1～4號）
+      { id: 1, name: "1號｜熟成紅茶＋白玉", category: "人氣組合", priceM: 45, priceL: 50, desc: "經典熟成紅茶搭配Q彈白玉珍珠" },
+      { id: 2, name: "2號｜春梅冰茶＋春梅凍", category: "人氣組合", priceM: 65, priceL: 75, coldOnly: true, desc: "僅提供冷飲・酸甜春梅冰茶搭春梅凍" },
+      { id: 3, name: "3號｜胭脂多多＋水玉", category: "人氣組合", priceM: 60, priceL: 70, coldOnly: true, desc: "僅提供冷飲・蜜桃果香多多搭晶透水玉" },
+      { id: 4, name: "4號｜半熟烏龍厚乳＋白玉", category: "人氣組合", priceM: 69, priceL: 79, desc: "焙火烏龍厚乳搭配白玉珍珠" },
+
+      // 乎乾好茶
+      { id: 101, name: "熟成紅茶", category: "乎乾好茶", priceM: 35, priceL: 40, desc: "茶湯帶果香醇厚回甘，解油膩首選" },
+      { id: 102, name: "麗春紅茶", category: "乎乾好茶", priceM: 35, priceL: 40, desc: "手摘珍稀嫩葉，茶湯帶淡雅花香" },
+      { id: 103, name: "春芽綠茶", category: "乎乾好茶", priceM: 35, priceL: 40, desc: "台灣松柏嶺茶葉，茶湯清新甘甜" },
+      { id: 104, name: "半熟烏龍", category: "乎乾好茶", priceM: 35, priceL: 40, desc: "慢火焙製，清透烏龍茶韻帶焙火香" },
+      { id: 105, name: "胭脂紅茶", category: "乎乾好茶", priceM: 45, priceL: 50, desc: "揉合蜜桃果乾與花瓣，蜜桃香醇郁" },
+      { id: 106, name: "茶花輕焙烏龍", category: "乎乾好茶", priceM: 45, priceL: 50, desc: "以茶花香為主調，揉合蜜桃與蘋果乾" },
+
+      // 乎乾手作
+      { id: 201, name: "熟檸紅茶", category: "乎乾手作", priceM: 45, priceL: 55, desc: "熟成紅茶與鮮爽檸檬果韻" },
+      { id: 202, name: "春檸綠茶", category: "乎乾手作", priceM: 45, priceL: 55, desc: "青翠綠茶搭配清新檸檬" },
+      { id: 203, name: "春梅冰茶", category: "乎乾手作", priceM: 50, priceL: 60, desc: "無咖啡因・春梅與冬瓜完美比例" },
+      { id: 204, name: "太妃熟成", category: "乎乾手作", priceM: 50, priceL: 55, hasExtraShot: true, desc: "咖啡與茶的經典比例（可加購特濃 Extra Shot +$10）" },
+      { id: 205, name: "金蜜熟成", category: "乎乾手作", priceM: 53, priceL: 63, desc: "100% 龍眼蜜搭配熟成紅茶" },
+      { id: 206, name: "胭脂多多", category: "乎乾手作", priceM: 50, priceL: 60, coldOnly: true, desc: "僅提供冷飲・蜜桃紅茶與多多" },
+      { id: 207, name: "茶花烏龍多多", category: "乎乾手作", priceM: 50, priceL: 60, coldOnly: true, desc: "僅提供冷飲・茶花烏龍搭配多多" },
+      { id: 208, name: "茶花烏龍梅", category: "乎乾手作", priceM: 50, priceL: 60, desc: "茶花烏龍融合酸甜梅香" },
+      { id: 209, name: "蘋果麗春", category: "乎乾手作", priceM: 59, priceL: 69, coldOnly: true, desc: "僅提供冷飲・清甜蘋果與花香麗春" },
+      { id: 210, name: "蘋果春芽", category: "乎乾手作", priceM: 59, priceL: 69, coldOnly: true, desc: "僅提供冷飲・清甜蘋果與春芽綠茶" },
+      { id: 211, name: "蘋果茶花烏龍", category: "乎乾手作", priceM: 65, priceL: 75, coldOnly: true, desc: "僅提供冷飲・蘋果果香佐茶花烏龍" },
+
+      // 乎乾好眠（無咖啡因）
+      { id: 301, name: "輕纖穀奈茶", category: "乎乾好眠", priceM: 40, priceL: 50, desc: "無咖啡因・溫潤穀物茶香" },
+      { id: 302, name: "穀奈冷露", category: "乎乾好眠", priceM: 45, priceL: 55, desc: "無咖啡因・穀物茶搭配古法冬瓜露" },
+      { id: 303, name: "穀奈歐蕾", category: "乎乾好眠", priceM: 59, priceL: 69, desc: "無咖啡因・穀物茶與香醇鮮奶" },
+      { id: 304, name: "金蜜檸檬", category: "乎乾好眠", priceM: 53, priceL: 63, coldOnly: true, desc: "無咖啡因・僅提供冷飲・100%龍眼蜜佐檸檬" },
+
+      // 乎乾鮮奶茶
+      { id: 401, name: "熟成歐蕾", category: "乎乾鮮奶茶", priceM: 55, priceL: 65, desc: "經典熟成紅茶與醇厚鮮奶" },
+      { id: 402, name: "冷露歐蕾", category: "乎乾鮮奶茶", priceM: 55, priceL: 65, desc: "無咖啡因・手工冬瓜露與鮮奶" },
+      { id: 403, name: "胭脂歐蕾", category: "乎乾鮮奶茶", priceM: 59, priceL: 69, desc: "蜜桃果香胭脂紅茶搭鮮奶" },
+      { id: 404, name: "半熟烏龍歐蕾", category: "乎乾鮮奶茶", priceM: 59, priceL: 69, desc: "焙火烏龍與鮮奶滑順融合" },
+      { id: 405, name: "金蜜歐蕾", category: "乎乾鮮奶茶", priceM: 60, priceL: 70, desc: "100% 龍眼蜜鮮奶茶" },
+      { id: 406, name: "白玉歐蕾", category: "乎乾鮮奶茶", priceM: 60, priceL: 70, desc: "醇厚鮮奶茶搭配白玉珍珠" },
+      { id: 407, name: "鴛鴦歐蕾", category: "乎乾鮮奶茶", priceM: 60, priceL: 70, desc: "咖啡與鮮奶茶的經典港式風味" },
+      { id: 408, name: "熟成榛果歐蕾", category: "乎乾鮮奶茶", priceM: 60, priceL: 70, desc: "堅果榛果香氣融入熟成鮮奶茶" },
+      { id: 409, name: "墨玉鴛鴦歐蕾", category: "乎乾鮮奶茶", priceM: 70, priceL: 80, coldOnly: true, desc: "僅提供冷飲・鴛鴦歐蕾搭配墨玉" },
+
+      // 乎乾奶茶
+      { id: 501, name: "熟成奶茶", category: "乎乾奶茶", priceM: 45, priceL: 55, desc: "經典香濃熟成奶茶" },
+      { id: 502, name: "春芽奶茶", category: "乎乾奶茶", priceM: 45, priceL: 55, desc: "清爽綠茶奶香" },
+      { id: 503, name: "胭脂奶茶", category: "乎乾奶茶", priceM: 50, priceL: 60, desc: "蜜桃果香風味奶茶" },
+      { id: 504, name: "白玉奶茶", category: "乎乾奶茶", priceM: 50, priceL: 60, desc: "經典珍珠奶茶（內含白玉）" },
+
+      // 乎乾厚乳
+      { id: 601, name: "半熟烏龍厚乳", category: "乎乾厚乳", priceM: 59, priceL: 69, desc: "濃厚乳香交織半熟烏龍茶韻" },
+      { id: 602, name: "茶花烏龍厚乳", category: "乎乾厚乳", priceM: 59, priceL: 69, desc: "淡雅茶花烏龍融合厚乳" },
+      { id: 603, name: "生茶烏龍厚乳", category: "乎乾厚乳", priceM: 69, priceL: 79, desc: "濃郁茶香與厚乳雙重享受" },
+      { id: 604, name: "蘋果春芽厚乳", category: "乎乾厚乳", priceM: 69, priceL: null, coldOnly: true, desc: "僅提供中杯・僅提供冷飲" },
+
+      // 乎乾冬瓜
+      { id: 701, name: "雪花冷露", category: "乎乾冬瓜", priceM: 35, priceL: 40, desc: "無咖啡因・古法熬煮手工冬瓜獨奏" },
+      { id: 702, name: "熟成冷露", category: "乎乾冬瓜", priceM: 40, priceL: 45, desc: "手工冬瓜與熟成紅茶黃金比例" },
+      { id: 703, name: "春芽冷露", category: "乎乾冬瓜", priceM: 40, priceL: 45, desc: "手工冬瓜與春芽綠茶" },
+      { id: 704, name: "半熟烏龍冷露", category: "乎乾冬瓜", priceM: 40, priceL: 45, desc: "手工冬瓜與半熟烏龍" },
+      { id: 705, name: "胭脂冷露", category: "乎乾冬瓜", priceM: 45, priceL: 50, desc: "蜜桃紅茶搭配冬瓜露" },
+      { id: 706, name: "檸檬冷露", category: "乎乾冬瓜", priceM: 50, priceL: 60, coldOnly: true, desc: "僅提供冷飲・冬瓜露與鮮榨檸檬" },
+
+      // 乎乾冰淇淋
+      { id: 801, name: "雪藏紅茶", category: "乎乾冰淇淋", priceM: null, priceL: 60, coldOnly: true, desc: "僅提供大杯・僅提供冷飲・冰淇淋與紅茶" },
+      { id: 802, name: "雪藏奶茶", category: "乎乾冰淇淋", priceM: null, priceL: 69, coldOnly: true, desc: "僅提供大杯・僅提供冷飲・冰淇淋與奶茶" }
+    ];
+
+    let menuItems = JSON.parse(localStorage.getItem('kebuke_menu_v1')) || KEBUKE_MENU;
+    let currentCategory = "全部";
+    let isEditMode = false;
+    let cart = [];
+    let selectedItem = null;
+
+    function getGasUrl() { return HARDCODED_GAS_URL || localStorage.getItem('kebuke_gas_url') || ""; }
+    function getSheetUrl() { return HARDCODED_SHEET_URL || localStorage.getItem('kebuke_sheet_url') || ""; }
+
+    function init() {
+      const sheetUrl = getSheetUrl();
+      const sheetBtn = document.getElementById('sheetLinkBtn');
+      if (sheetUrl) {
+        sheetBtn.href = sheetUrl;
+        sheetBtn.classList.remove('hidden');
+      } else {
+        sheetBtn.classList.add('hidden');
+      }
+      renderCategories();
+      renderMenu();
+    }
+
+    function renderCategories() {
+      const cats = ["全部", "人氣組合", "乎乾好茶", "乎乾手作", "乎乾好眠", "乎乾鮮奶茶", "乎乾奶茶", "乎乾厚乳", "乎乾冬瓜", "乎乾冰淇淋"];
+      document.getElementById('categoryTabs').innerHTML = cats.map(cat => `
+        <button onclick="selectCategory('${cat}')" class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition ${
+          currentCategory === cat ? 'bg-[#15314d] text-[#f3e5c8] shadow-sm' : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+        }">${cat}</button>
+      `).join('');
+    }
+
+    function selectCategory(cat) {
+      currentCategory = cat;
+      renderCategories();
+      renderMenu();
+    }
+
+    function renderMenu() {
+      const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filtered = menuItems.filter(item => {
+        const matchCat = currentCategory === "全部" || item.category === currentCategory;
+        const matchKey = !keyword || item.name.toLowerCase().includes(keyword) || item.desc.toLowerCase().includes(keyword);
+        return matchCat && matchKey;
+      });
+
+      document.getElementById('menuGrid').innerHTML = filtered.map(item => {
+        let priceText = '';
+        if (item.priceM && item.priceL) priceText = `M $${item.priceM} <span class="text-stone-400 font-normal">/</span> L $${item.priceL}`;
+        else if (item.priceM) priceText = `M $${item.priceM}`;
+        else priceText = `L $${item.priceL}`;
+
+        return `
+          <div class="bg-white rounded-xl p-4 shadow-sm border border-stone-200 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-start gap-2">
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-[#15314d] font-medium">${item.category}</span>
+                ${item.coldOnly ? `<span class="text-[11px] px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-medium">❄️ 限冷飲</span>` : ''}
+                ${isEditMode ? `<button onclick="deleteMenuItem(${item.id})" class="text-xs text-red-500 hover:underline">刪除</button>` : ''}
+              </div>
+              <h3 class="font-bold text-stone-900 text-base mt-2">${item.name}</h3>
+              <p class="text-xs text-stone-500 mt-1">${item.desc}</p>
+            </div>
+            <div class="flex items-center justify-between mt-4 pt-3 border-t border-stone-100">
+              <span class="font-bold text-[#15314d] text-base">${priceText}</span>
+              <button onclick="openCustomModal(${item.id})" class="bg-[#15314d] hover:bg-[#0f243a] text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">
+                + 選擇飲品
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleEditMode() {
+      isEditMode = !isEditMode;
+      document.getElementById('adminAddSection').classList.toggle('hidden', !isEditMode);
+      document.getElementById('editModeBtn').textContent = isEditMode ? '✅ 完成編輯' : '✏️ 菜單管理';
+      renderMenu();
+    }
+
+    function addNewMenuItem() {
+      const name = document.getElementById('newItemName').value.trim();
+      const category = document.getElementById('newItemCategory').value;
+      const priceM = Number(document.getElementById('newItem
